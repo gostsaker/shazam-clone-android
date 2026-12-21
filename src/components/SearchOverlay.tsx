@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Loader2, Pause, Play, Search, X } from 'lucide-react';
-import { searchItunesSongs, Track } from '../data/catalog';
+import { ExternalLink, Loader2, Pause, Play, Search, X, Youtube } from 'lucide-react';
+import { getPlatformLinks, searchItunesSongs, Track } from '../data/catalog';
 
 interface SearchOverlayProps {
   open: boolean;
@@ -68,15 +68,17 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
     if (!merged.some((m) => m.id === r.id)) merged.push(r);
   }
 
+  const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query.trim())}`;
+
   return (
-    <div className="search-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label="Search for music">
+    <div className="search-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label="Search for music on YouTube">
       <div className="search-panel" onClick={(e) => e.stopPropagation()}>
         <div className="search-panel__input-wrap">
           <Search size={20} color="#636366" />
           <input
             ref={inputRef}
             type="text"
-            placeholder="Search songs, artists, or albums…"
+            placeholder="Search songs or artists (opens on YouTube)…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && onClose()}
@@ -92,6 +94,33 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
         </div>
 
         <div className="search-results">
+          {q && (
+            <a
+              href={ytSearchUrl}
+              target="_blank"
+              rel="noreferrer"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                padding: '12px 14px',
+                margin: '4px 0 8px',
+                borderRadius: 14,
+                background: '#ff0033',
+                color: '#fff',
+                fontWeight: 700,
+                fontSize: 14,
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <Youtube size={18} />
+                Search &ldquo;{query.trim()}&rdquo; on YouTube
+              </span>
+              <ExternalLink size={15} />
+            </a>
+          )}
+
           <div style={{ fontSize: 12, fontWeight: 700, color: '#8e8e93', textTransform: 'uppercase', letterSpacing: '0.06em', padding: '8px 10px' }}>
             {q ? `Results (${merged.length})` : 'Trending Now'}
           </div>
@@ -127,6 +156,17 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                     {track.artist} · {track.genre}
                   </div>
                 </div>
+                <a
+                  className="music-pill-btn music-pill-btn--yt"
+                  href={getPlatformLinks(track).youtube}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  title={`Open ${track.title} on YouTube`}
+                >
+                  <Youtube size={13} />
+                  <span>YouTube</span>
+                </a>
               </div>
             );
           })}
