@@ -59,6 +59,33 @@ export const fingerprintDb = new FingerprintDatabase();
 export const decodedSampleCache = new Map<string, Float32Array>();
 export const fingerprintCache = new Map<string, FingerprintResult>();
 
+let preloadedPromise: Promise<string[]> | null = null;
+
+/**
+ * Load the bundled 28-track (70,903-hash) precomputed fingerprint index once for instant matching.
+ */
+export async function preloadBundledFingerprints(): Promise<string[]> {
+  if (preloadedPromise) return preloadedPromise;
+  preloadedPromise = (async () => {
+    try {
+      const res = await fetch('/fingerprints.json');
+      if (!res.ok) return [];
+      const data = (await res.json()) as {
+        tracks?: Array<{ id: string; peaks: number; durationSec: number; h: number[] }>;
+      };
+      const ids: string[] = [];
+      for (const t of data.tracks ?? []) {
+        fingerprintDb.addPackedTrack(t.id, t.peaks, t.durationSec, t.h);
+        ids.push(t.id);
+      }
+      return ids;
+    } catch {
+      return [];
+    }
+  })();
+  return preloadedPromise;
+}
+
 export async function indexTrackFromUrl(trackId: string, previewUrl: string): Promise<FingerprintResult> {
   const existing = fingerprintCache.get(trackId);
   if (existing && fingerprintDb.has(trackId)) return existing;

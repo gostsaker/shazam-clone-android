@@ -4,6 +4,7 @@ import {
   Disc3,
   Globe,
   Headphones,
+  Layers,
   Radio,
   Search,
   Sparkles,
@@ -18,7 +19,9 @@ interface AndroidHomeProps {
   indexedCount: number;
   recentTracks: Track[];
   autoShazam: boolean;
+  popUpActive: boolean;
   onToggleAutoShazam: () => void;
+  onTogglePopUp: () => void;
   onTapShazam: (initialMode?: 'mic' | 'demo' | 'upload') => void;
   onOpenSearch: () => void;
   onNavigate: (route: 'home' | 'charts' | 'concerts' | 'library' | 'fingerprint') => void;
@@ -36,7 +39,9 @@ export const AndroidHome: React.FC<AndroidHomeProps> = ({
   indexedCount,
   recentTracks,
   autoShazam,
+  popUpActive,
   onToggleAutoShazam,
+  onTogglePopUp,
   onTapShazam,
   onOpenSearch,
   onNavigate,
@@ -130,14 +135,24 @@ export const AndroidHome: React.FC<AndroidHomeProps> = ({
           </button>
         </div>
 
-        {/* Auto Shazam toggle pill */}
-        <button
-          className={`android-auto-pill ${autoShazam ? 'android-auto-pill--on' : ''}`}
-          onClick={onToggleAutoShazam}
-        >
-          <Radio size={15} />
-          <span>{autoShazam ? 'Auto Shazam On' : 'Auto Shazam'}</span>
-        </button>
+        {/* Auto Shazam + Pop-Up Shazam (Display Over Other Apps) pills */}
+        <div className="android-mode-pills">
+          <button
+            className={`android-auto-pill ${autoShazam ? 'android-auto-pill--on' : ''}`}
+            onClick={onToggleAutoShazam}
+          >
+            <Radio size={15} />
+            <span>{autoShazam ? 'Auto Shazam On' : 'Auto Shazam'}</span>
+          </button>
+          <button
+            className={`android-auto-pill ${popUpActive ? 'android-auto-pill--on' : ''}`}
+            onClick={onTogglePopUp}
+            title="Show floating Shazam bubble over YouTube, Instagram, and other apps"
+          >
+            <Layers size={15} />
+            <span>{popUpActive ? 'Pop-Up Active' : 'Pop-Up Shazam'}</span>
+          </button>
+        </div>
 
         {/* Action circles row: Search, Audio Source (Test Clip), Upload */}
         <div className="android-quick-row">

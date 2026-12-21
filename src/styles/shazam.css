@@ -1858,6 +1858,14 @@ button {
   transform: scale(0.95);
 }
 
+.android-mode-pills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .android-auto-pill {
   display: inline-flex;
   align-items: center;

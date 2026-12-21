@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, ChevronRight, MapPin, Smartphone, Sparkles, X } from 'lucide-react';
+import { preloadBundledFingerprints } from './audio/audioUtils';
 import { MatchCandidate } from './audio/fingerprint';
+import { PopUpShazam } from './plugins/popUpShazam';
 import {
   CONCERTS_DATA,
   DISCOVERY_IDS,
@@ -32,6 +34,7 @@ export default function App() {
   const [recognitionOpen, setRecognitionOpen] = useState(false);
   const [recognitionMode, setRecognitionMode] = useState<'mic' | 'demo' | 'upload' | 'add'>('mic');
   const [autoShazam, setAutoShazam] = useState(false);
+  const [popUpActive, setPopUpActive] = useState(false);
   const [libraryFilter, setLibraryFilter] = useState<'All' | 'Shazams' | 'Artists' | 'Playlists'>('All');
   const [searchOpen, setSearchOpen] = useState(false);
   const [showFabTooltip, setShowFabTooltip] = useState(true);
@@ -58,6 +61,51 @@ export default function App() {
       localStorage.setItem(LIBRARY_STORAGE_KEY, JSON.stringify(libraryIds));
     } catch {}
   }, [libraryIds]);
+
+  // Preload bundled 28-track (70,903-hash) fingerprint index on startup for instant matching
+  useEffect(() => {
+    preloadBundledFingerprints().then((ids) => {
+      if (ids.length > 0) {
+        setIndexedIds((prev) => {
+          const next = new Set(prev);
+          ids.forEach((id) => next.add(id));
+          return next;
+        });
+      }
+    });
+    PopUpShazam.getStatus()
+      .then((s) => setPopUpActive(s.isRunning))
+      .catch(() => {});
+  }, []);
+
+  const handleTogglePopUp = async () => {
+    if (popUpActive) {
+      await PopUpShazam.stopPopUp();
+      setPopUpActive(false);
+      showToast('Pop-Up Shazam bubble closed');
+      return;
+    }
+    try {
+      const res = await PopUpShazam.startPopUp(true);
+      if (res.needsOverlayPermission) {
+        showToast('Enable "Display over other apps", then tap Pop-Up Shazam again');
+        return;
+      }
+      if (res.previewOnly) {
+        setPopUpActive(true);
+        showToast('Preview mode: On Android APK, this floats over Instagram & YouTube!');
+        return;
+      }
+      setPopUpActive(true);
+      showToast(
+        res.hasInternalAudio
+          ? 'Pop-Up active! Internal audio ready for Instagram & YouTube'
+          : 'Pop-Up active (mic mode). Minimize and tap the floating bubble!'
+      );
+    } catch {
+      showToast('Could not start Pop-Up Shazam');
+    }
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -206,6 +254,7 @@ export default function App() {
           indexedCount={indexedIds.size}
           recentTracks={libraryTracks.length > 0 ? libraryTracks : globalTopTracks.slice(0, 3)}
           autoShazam={autoShazam}
+          popUpActive={popUpActive}
           onToggleAutoShazam={() => {
             setAutoShazam((prev) => {
               const next = !prev;
@@ -213,6 +262,7 @@ export default function App() {
               return next;
             });
           }}
+          onTogglePopUp={handleTogglePopUp}
           onTapShazam={openRecognition}
           onOpenSearch={() => setSearchOpen(true)}
           onNavigate={navigate}

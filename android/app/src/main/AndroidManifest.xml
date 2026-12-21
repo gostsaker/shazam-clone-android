@@ -33,6 +33,12 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- Floating Pop-Up Shazam bubble & internal audio capture service -->
+        <service
+            android:name=".FloatingShazamService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|mediaProjection" />
     </application>
 
     <!-- Permissions (aligned with observed Shazam 17.3.0 AndroidManifest.xml) -->

@@ -252,6 +252,27 @@ export class FingerprintDatabase {
     });
   }
 
+  /** Fast bulk loader for precomputed fingerprints.json packed [hash, anchorTime, ...] arrays. */
+  public addPackedTrack(trackId: string, peakCount: number, durationSec: number, packedPairs: number[]): void {
+    if (this.indexedTracks.has(trackId)) return;
+    const len = packedPairs.length;
+    for (let i = 0; i + 1 < len; i += 2) {
+      const hash = packedPairs[i];
+      const anchorTime = packedPairs[i + 1];
+      let bucket = this.index.get(hash);
+      if (!bucket) {
+        bucket = [];
+        this.index.set(hash, bucket);
+      }
+      bucket.push({ trackId, anchorTime });
+    }
+    this.indexedTracks.set(trackId, {
+      peakCount,
+      hashCount: Math.floor(len / 2),
+      durationSec,
+    });
+  }
+
   public match(query: FingerprintResult): MatchCandidate[] {
     // trackId -> Map<deltaFrames, count>
     const histograms = new Map<string, Map<number, number>>();
