@@ -145,7 +145,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({
       </section>
 
       <section className="section">
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(300px, 0.85fr)', gap: 48, alignItems: 'start' }}>
+        <div className="charts-layout">
           <div>
             {displayed.map((t, idx) => (
               <TrackRow

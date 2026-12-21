@@ -131,7 +131,7 @@ export const FingerprintLabPage: React.FC<FingerprintLabPageProps> = ({
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 18, marginBottom: 28 }}>
+      <div className="lab-stats-grid">
         <div style={{ background: '#f2f2f7', borderRadius: 20, padding: 20 }}>
           <div style={{ fontSize: 12.5, color: '#636366', fontWeight: 700, textTransform: 'uppercase' }}>Indexed Tracks</div>
           <div style={{ fontSize: 34, fontWeight: 700, marginTop: 4 }}>{indexedIds.size}</div>
@@ -147,7 +147,7 @@ export const FingerprintLabPage: React.FC<FingerprintLabPageProps> = ({
       </div>
 
       <div style={{ background: '#f8f9fb', border: '1px solid #e5e5ea', borderRadius: 22, padding: 22, marginBottom: 28 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: 24, alignItems: 'center' }}>
+        <div className="lab-controls-grid">
           <label style={{ fontSize: 13.5, fontWeight: 600 }}>
             <div>Ambient Noise: {Math.round(noise * 100)}%</div>
             <input type="range" min={0} max={0.5} step={0.05} value={noise} onChange={(e) => setNoise(Number(e.target.value))} style={{ width: '100%', accentColor: '#0088ff' }} />
@@ -170,7 +170,7 @@ export const FingerprintLabPage: React.FC<FingerprintLabPageProps> = ({
       )}
 
       {benchResults.length > 0 && (
-        <div style={{ border: '1px solid #e5e5ea', borderRadius: 22, overflow: 'hidden' }}>
+        <div style={{ border: '1px solid #e5e5ea', borderRadius: 22, overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
             <thead style={{ background: '#f2f2f7', textAlign: 'left' }}>
               <tr>

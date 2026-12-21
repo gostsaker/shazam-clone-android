@@ -386,7 +386,7 @@ export const RecognitionModal: React.FC<RecognitionModalProps> = ({
 
         {mode === 'demo' && (
           <div style={{ background: 'rgba(255,255,255,0.06)', borderRadius: 20, padding: 20, border: '1px solid rgba(255,255,255,0.12)' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 210px', gap: 18, alignItems: 'center', marginBottom: 14 }}>
+            <div className="modal-demo-grid">
               <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 600, minWidth: 0 }}>
                 <span>Pick a track (or random)</span>
                 <select
@@ -474,7 +474,7 @@ export const RecognitionModal: React.FC<RecognitionModalProps> = ({
 
         {mode === 'add' && (
           <div style={{ background: 'rgba(255,255,255,0.06)', borderRadius: 20, padding: 20, border: '1px solid rgba(255,255,255,0.12)' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
+            <div className="modal-add-grid">
               <input
                 type="text"
                 placeholder="Song title (optional)"

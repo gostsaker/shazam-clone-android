@@ -1400,7 +1400,60 @@ button {
   font-weight: 700;
 }
 
+.lab-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 28px;
+}
+
+.lab-controls-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  gap: 24px;
+  align-items: center;
+}
+
+.modal-demo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px;
+  gap: 18px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.modal-add-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 768px) {
+  .lab-stats-grid,
+  .lab-controls-grid,
+  .modal-demo-grid,
+  .modal-add-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
 /* ===== Charts View ===== */
+.charts-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
+  gap: 48px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .charts-layout {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+}
+
 .charts-banner {
   background: linear-gradient(125deg, #686b6e 0%, #86898c 100%);
   color: #fff;
