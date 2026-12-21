@@ -1447,6 +1447,10 @@ button {
   align-items: start;
 }
 
+.charts-layout > * {
+  min-width: 0;
+}
+
 @media (max-width: 960px) {
   .charts-layout {
     grid-template-columns: 1fr;
