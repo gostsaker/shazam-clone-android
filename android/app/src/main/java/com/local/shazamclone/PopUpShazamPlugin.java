@@ -1,34 +1,47 @@
 package com.local.shazamclone;
 
-import android.app.Activity;
+import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
-import android.media.projection.MediaProjectionManager;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
-import androidx.activity.result.ActivityResult;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import org.json.JSONArray;
 
 /**
- * Capacitor bridge exposing Android's floating "Pop-Up Shazam" overlay bubble and
- * internal app audio capture (AudioPlaybackCapture via MediaProjection) to React.
+ * Full Capacitor bridge for Shazam 17.3.0 Android features:
+ * - Pop-up Shazam floating bubble (Display over other apps + Mic ONLY — NO screen recording!)
+ * - Notification bar Shazam shortcut
+ * - Sync matches found by the floating bubble back into My Shazam Tracks
  */
-@CapacitorPlugin(name = "PopUpShazam")
+@CapacitorPlugin(
+    name = "PopUpShazam",
+    permissions = {
+        @Permission(alias = "microphone", strings = { Manifest.permission.RECORD_AUDIO })
+    }
+)
 public class PopUpShazamPlugin extends Plugin {
 
     @PluginMethod
     public void getStatus(PluginCall call) {
         JSObject ret = new JSObject();
         ret.put("canOverlay", Settings.canDrawOverlays(getContext()));
+        ret.put("hasMic", ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO)
+            == PackageManager.PERMISSION_GRANTED);
         ret.put("isRunning", FloatingShazamService.isRunning);
-        ret.put("hasInternalAudio", FloatingShazamService.hasInternalAudio);
-        ret.put("supportsInternalAudio", Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q);
+        ret.put("notifBarRunning", NotificationShazamService.isRunning);
         call.resolve(ret);
     }
 
@@ -55,6 +68,10 @@ public class PopUpShazamPlugin extends Plugin {
     @PluginMethod
     public void startPopUp(PluginCall call) {
         Context ctx = getContext();
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            requestPermissionForAlias("microphone", call, "onMicPermissionResult");
+            return;
+        }
         if (!Settings.canDrawOverlays(ctx)) {
             Intent perm = new Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -68,63 +85,82 @@ public class PopUpShazamPlugin extends Plugin {
             call.resolve(ret);
             return;
         }
-
-        boolean withInternalAudio = call.getBoolean("withInternalAudio", true);
-
-        // Start overlay bubble immediately
-        Intent svc = new Intent(ctx, FloatingShazamService.class);
-        svc.setAction(FloatingShazamService.ACTION_START);
+        Intent svc = new Intent(ctx, FloatingShazamService.class)
+            .setAction(FloatingShazamService.ACTION_START);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             ctx.startForegroundService(svc);
         } else {
             ctx.startService(svc);
         }
-
-        // Request Android 10+ MediaProjection consent for internal Instagram/YouTube audio
-        if (withInternalAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && getActivity() != null) {
-            MediaProjectionManager mgr =
-                (MediaProjectionManager) ctx.getSystemService(Context.MEDIA_PROJECTION_SERVICE);
-            if (mgr != null) {
-                startActivityForResult(call, mgr.createScreenCaptureIntent(), "onMediaProjectionResult");
-                return;
-            }
-        }
-
         JSObject ret = new JSObject();
         ret.put("started", true);
-        ret.put("hasInternalAudio", false);
         call.resolve(ret);
     }
 
-    @ActivityCallback
-    private void onMediaProjectionResult(PluginCall call, ActivityResult result) {
-        if (call == null) return;
-        boolean attached = false;
-        if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
-            Intent svc = new Intent(getContext(), FloatingShazamService.class);
-            svc.setAction(FloatingShazamService.ACTION_ATTACH_PROJECTION);
-            svc.putExtra(FloatingShazamService.EXTRA_RESULT_CODE, result.getResultCode());
-            svc.putExtra(FloatingShazamService.EXTRA_RESULT_DATA, result.getData());
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                getContext().startForegroundService(svc);
-            } else {
-                getContext().startService(svc);
-            }
-            attached = true;
+    @PermissionCallback
+    private void onMicPermissionResult(PluginCall call) {
+        if (getPermissionState("microphone") != PermissionState.GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("started", false);
+            ret.put("needsMicPermission", true);
+            call.resolve(ret);
+            return;
         }
-        JSObject ret = new JSObject();
-        ret.put("started", true);
-        ret.put("hasInternalAudio", attached);
-        call.resolve(ret);
+        startPopUp(call);
     }
 
     @PluginMethod
     public void stopPopUp(PluginCall call) {
-        Intent svc = new Intent(getContext(), FloatingShazamService.class);
-        svc.setAction(FloatingShazamService.ACTION_STOP);
-        getContext().startService(svc);
+        try {
+            getContext().stopService(new Intent(getContext(), FloatingShazamService.class));
+        } catch (Exception ignored) {}
         JSObject ret = new JSObject();
         ret.put("stopped", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void startNotificationBar(PluginCall call) {
+        Intent svc = new Intent(getContext(), NotificationShazamService.class)
+            .setAction(NotificationShazamService.ACTION_START);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getContext().startForegroundService(svc);
+        } else {
+            getContext().startService(svc);
+        }
+        JSObject ret = new JSObject();
+        ret.put("running", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void stopNotificationBar(PluginCall call) {
+        try {
+            getContext().stopService(new Intent(getContext(), NotificationShazamService.class));
+        } catch (Exception ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("running", false);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void consumePendingMatches(PluginCall call) {
+        SharedPreferences sp = getContext().getSharedPreferences(
+            FloatingShazamService.PREFS_NAME, Context.MODE_PRIVATE
+        );
+        String raw = sp.getString(FloatingShazamService.KEY_PENDING_MATCHES, "[]");
+        sp.edit().putString(FloatingShazamService.KEY_PENDING_MATCHES, "[]").apply();
+        JSObject ret = new JSObject();
+        try {
+            JSONArray parsed = new JSONArray(raw);
+            JSArray out = new JSArray();
+            for (int i = 0; i < parsed.length(); i++) {
+                out.put(parsed.getJSONObject(i));
+            }
+            ret.put("matches", out);
+        } catch (Exception e) {
+            ret.put("matches", new JSArray());
+        }
         call.resolve(ret);
     }
 }

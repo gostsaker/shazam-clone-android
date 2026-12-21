@@ -15,6 +15,7 @@
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
             android:exported="true">
 
             <intent-filter>
@@ -34,35 +35,47 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
 
-        <!-- Floating Pop-Up Shazam bubble & internal audio capture service -->
+        <!-- Floating Pop-Up Shazam bubble (Display over other apps + Microphone ONLY; NO screen recording!) -->
         <service
             android:name=".FloatingShazamService"
             android:exported="false"
-            android:foregroundServiceType="microphone|mediaProjection" />
-    </application>
+            android:foregroundServiceType="microphone" />
 
-    <!-- Permissions (aligned with observed Shazam 17.3.0 AndroidManifest.xml) -->
+        <!-- Persistent Notification Bar Shazam shortcut -->
+        <service
+            android:name=".NotificationShazamService"
+            android:exported="false" />
+
+        <!-- Android Quick Settings Tile (matching Shazam FloatingShazamTileService) -->
+        <service
+            android:name=".FloatingShazamTileService"
+            android:exported="true"
+            android:icon="@android:drawable/ic_btn_speak_now"
+            android:label="Pop-up Shazam"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+    </application>
 
     <!-- Network -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Audio capture & playback -->
+    <!-- Microphone audio recognition (NO screen recording permission needed) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
-    <!-- Background / Auto Shazam & notifications -->
+    <!-- Pop-Up floating bubble & background notifications -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- Optional Pop-up Shazam overlay & nearby concerts -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Optional nearby concerts -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <!-- Hardware features marked optional so app installs on all Android devices -->

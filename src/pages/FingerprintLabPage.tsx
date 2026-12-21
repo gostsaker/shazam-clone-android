@@ -56,17 +56,33 @@ export const FingerprintLabPage: React.FC<FingerprintLabPageProps> = ({
 
   const handleRunBenchmark = async () => {
     setBusy(true);
-    if (fingerprintDb.indexedTracks.size < 4) {
-      await handleIndexAll();
+    const sampleTracks = tracks.filter((t) => Boolean(t.previewUrl)).slice(0, 6);
+    for (let i = 0; i < sampleTracks.length; i++) {
+      const t = sampleTracks[i];
+      if (!decodedSampleCache.has(t.id)) {
+        setStatus(`Decoding benchmark audio (${i + 1}/${sampleTracks.length}): ${t.title}…`);
+        try {
+          await indexTrackFromUrl(t.id, t.previewUrl);
+          onMarkIndexed(t.id);
+        } catch {}
+      }
     }
-    const pool = tracks.filter((t) => decodedSampleCache.has(t.id));
+
+    const pool = sampleTracks.filter((t) => decodedSampleCache.has(t.id));
+    if (pool.length === 0) {
+      setStatus('Could not download preview audio to benchmark. Check network connection.');
+      setBusy(false);
+      return;
+    }
+
     const results: typeof benchResults = [];
     let latestFp: FingerprintResult | null = null;
     let latestCand: MatchCandidate | null = null;
 
-    for (const track of pool.slice(0, 6)) {
+    for (const track of pool) {
       const pcm = decodedSampleCache.get(track.id)!;
-      const startSec = 5 + Math.random() * 14;
+      const maxStart = Math.max(2, pcm.length / 11025 - clipSec - 1);
+      const startSec = 2 + Math.random() * Math.max(1, maxStart - 2);
       const snippet = extractNoisySnippet(pcm, startSec, clipSec, noise);
       const t0 = performance.now();
       const qfp = computeFingerprint(snippet);

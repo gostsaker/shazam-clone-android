@@ -23,6 +23,7 @@ import { ChartsPage } from './pages/ChartsPage';
 import { FingerprintLabPage } from './pages/FingerprintLabPage';
 import { SongPage } from './pages/SongPage';
 import { AndroidHome } from './pages/AndroidHome';
+import { DefaultPlatform, SettingsPage } from './pages/SettingsPage';
 
 const LIBRARY_STORAGE_KEY = 'shazam_clone_library_v1';
 
@@ -35,6 +36,14 @@ export default function App() {
   const [recognitionMode, setRecognitionMode] = useState<'mic' | 'demo' | 'upload' | 'add'>('mic');
   const [autoShazam, setAutoShazam] = useState(false);
   const [popUpActive, setPopUpActive] = useState(false);
+  const [notifBarActive, setNotifBarActive] = useState(false);
+  const [defaultPlatform, setDefaultPlatform] = useState<DefaultPlatform>(() => {
+    try {
+      const saved = localStorage.getItem('shazam_default_platform');
+      if (saved === 'youtube' || saved === 'youtubeMusic' || saved === 'spotify' || saved === 'soundcloud') return saved;
+    } catch {}
+    return 'youtube';
+  });
   const [libraryFilter, setLibraryFilter] = useState<'All' | 'Shazams' | 'Artists' | 'Playlists'>('All');
   const [searchOpen, setSearchOpen] = useState(false);
   const [showFabTooltip, setShowFabTooltip] = useState(true);
@@ -74,9 +83,53 @@ export default function App() {
       }
     });
     PopUpShazam.getStatus()
-      .then((s) => setPopUpActive(s.isRunning))
+      .then((s) => {
+        setPopUpActive(s.isRunning);
+        setNotifBarActive(Boolean(s.notifBarRunning));
+      })
       .catch(() => {});
+
+    // Sync any songs matched by the floating Pop-up Shazam bubble into My Library
+    const syncMatches = () => {
+      PopUpShazam.consumePendingMatches()
+        .then((pending) => {
+          if (pending.length === 0) return;
+          setLibraryIds((prev) => {
+            const next = [...prev];
+            for (const m of pending) {
+              if (!next.includes(m.id)) next.unshift(m.id);
+            }
+            return next;
+          });
+          showToast(`Synced ${pending.length} Pop-up Shazam match${pending.length > 1 ? 'es' : ''}`);
+        })
+        .catch(() => {});
+    };
+    syncMatches();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) syncMatches();
+    });
   }, []);
+
+  const handleToggleNotifBar = async () => {
+    if (notifBarActive) {
+      await PopUpShazam.stopNotificationBar();
+      setNotifBarActive(false);
+      showToast('Notification bar Shazam turned off');
+    } else {
+      await PopUpShazam.startNotificationBar();
+      setNotifBarActive(true);
+      showToast('Notification bar Shazam is on');
+    }
+  };
+
+  const handleChangePlatform = (p: DefaultPlatform) => {
+    setDefaultPlatform(p);
+    try {
+      localStorage.setItem('shazam_default_platform', p);
+    } catch {}
+    showToast(`Default platform: ${p === 'youtubeMusic' ? 'YouTube Music' : p[0].toUpperCase() + p.slice(1)}`);
+  };
 
   const handleTogglePopUp = async () => {
     if (popUpActive) {
@@ -86,22 +139,22 @@ export default function App() {
       return;
     }
     try {
-      const res = await PopUpShazam.startPopUp(true);
+      const res = await PopUpShazam.startPopUp();
+      if (res.needsMicPermission) {
+        showToast('Please allow Microphone permission for Pop-Up Shazam');
+        return;
+      }
       if (res.needsOverlayPermission) {
         showToast('Enable "Display over other apps", then tap Pop-Up Shazam again');
         return;
       }
       if (res.previewOnly) {
         setPopUpActive(true);
-        showToast('Preview mode: On Android APK, this floats over Instagram & YouTube!');
+        showToast('Pop-Up Shazam preview active (on Android APK, floats over other apps)');
         return;
       }
       setPopUpActive(true);
-      showToast(
-        res.hasInternalAudio
-          ? 'Pop-Up active! Internal audio ready for Instagram & YouTube'
-          : 'Pop-Up active (mic mode). Minimize and tap the floating bubble!'
-      );
+      showToast('Pop-Up Shazam active! Open YouTube or Instagram and tap the bubble');
     } catch {
       showToast('Could not start Pop-Up Shazam');
     }
@@ -562,6 +615,32 @@ export default function App() {
         />
       )}
 
+      {route === 'settings' && (
+        <SettingsPage
+          popUpActive={popUpActive}
+          notifBarActive={notifBarActive}
+          autoShazam={autoShazam}
+          defaultPlatform={defaultPlatform}
+          libraryCount={libraryIds.length}
+          indexedCount={indexedIds.size}
+          onBack={() => navigate('android')}
+          onTogglePopUp={handleTogglePopUp}
+          onToggleNotifBar={handleToggleNotifBar}
+          onToggleAutoShazam={() => {
+            setAutoShazam((prev) => {
+              const next = !prev;
+              showToast(next ? 'Auto Shazam is on' : 'Auto Shazam is off');
+              return next;
+            });
+          }}
+          onChangePlatform={handleChangePlatform}
+          onClearLibrary={() => {
+            setLibraryIds([]);
+            showToast('Saved Shazams cleared');
+          }}
+        />
+      )}
+
       {route === 'concerts' && (
         <section className="section" style={{ paddingTop: 112 }}>
           <h1 style={{ fontSize: 44, letterSpacing: '-0.03em', margin: '0 0 10px' }}>Concerts &amp; Live Shows</h1>
@@ -649,7 +728,42 @@ export default function App() {
             </button>
           </div>
 
-          {libraryTracks.length > 0 ? (
+          {libraryFilter === 'Artists' ? (
+            <div className="artist-strip" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 16 }}>
+              {Array.from(
+                new Map(
+                  (libraryTracks.length > 0 ? libraryTracks : globalTopTracks.slice(0, 8)).map((t) => [t.artist, t])
+                ).values()
+              ).map((t) => (
+                <div key={t.artist} className="artist-card" style={{ width: 'auto', flex: 'none' }} onClick={() => handleSelectSong(t)}>
+                  <div className="artist-card__img">
+                    <img src={t.artworkUrl} alt={t.artist} />
+                  </div>
+                  <div className="artist-card__name">{t.artist}</div>
+                </div>
+              ))}
+            </div>
+          ) : libraryFilter === 'Playlists' ? (
+            <div className="more-charts-grid">
+              {[
+                { title: 'My Shazams', region: `${libraryTracks.length} saved`, subtitle: 'Songs identified with Shazam', grad: 'linear-gradient(135deg,#0088ff,#0324c8)', ids: (libraryTracks.length ? libraryTracks : globalTopTracks).slice(0, 3).map((x) => x.id), go: () => setLibraryFilter('Shazams') },
+                { title: 'Global Top 200', region: `${globalTopTracks.length} tracks`, subtitle: 'Top songs discovered worldwide', grad: 'linear-gradient(135deg,#333742,#14151a)', ids: globalTopTracks.slice(0, 3).map((x) => x.id), go: () => { setChartsInitial('top-200'); navigate('charts'); } },
+                { title: 'Discovery France', region: `${discoveryTracks.length} tracks`, subtitle: 'Rising tracks & future hits', grad: 'linear-gradient(135deg,#ff0033,#7a0b24)', ids: discoveryTracks.slice(0, 3).map((x) => x.id), go: () => { setChartsInitial('discovery'); navigate('charts'); } },
+              ].map((pl) => (
+                <div key={pl.title} className="city-chart-card" style={{ background: pl.grad }} onClick={pl.go}>
+                  <div className="city-chart-card__thumbs">
+                    {pl.ids.map((id) => {
+                      const tr = tracks.find((x) => x.id === id);
+                      return tr ? <img key={id} src={tr.artworkSmall} alt="" /> : null;
+                    })}
+                  </div>
+                  <h3>{pl.title}</h3>
+                  <div className="region">{pl.region}</div>
+                  <p>{pl.subtitle}</p>
+                </div>
+              ))}
+            </div>
+          ) : libraryTracks.length > 0 ? (
             <div className="chart-grid-2col">
               {libraryTracks.map((t, idx) => (
                 <TrackRow

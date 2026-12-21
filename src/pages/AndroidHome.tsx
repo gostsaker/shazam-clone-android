@@ -7,6 +7,7 @@ import {
   Layers,
   Radio,
   Search,
+  Settings,
   Sparkles,
   Ticket,
   Upload,
@@ -24,7 +25,7 @@ interface AndroidHomeProps {
   onTogglePopUp: () => void;
   onTapShazam: (initialMode?: 'mic' | 'demo' | 'upload') => void;
   onOpenSearch: () => void;
-  onNavigate: (route: 'home' | 'charts' | 'concerts' | 'library' | 'fingerprint') => void;
+  onNavigate: (route: 'home' | 'charts' | 'concerts' | 'library' | 'fingerprint' | 'settings') => void;
   onSelectSong: (track: Track) => void;
 }
 
@@ -211,6 +212,10 @@ export const AndroidHome: React.FC<AndroidHomeProps> = ({
         <button className="android-bottom-pill" onClick={() => onNavigate('home')}>
           <Globe size={15} />
           <span>Web Discover</span>
+        </button>
+        <button className="android-bottom-pill" onClick={() => onNavigate('settings')}>
+          <Settings size={15} />
+          <span>Settings</span>
         </button>
         <button className="android-bottom-pill" onClick={() => onNavigate('fingerprint')}>
           <span>{indexedCount} indexed</span>

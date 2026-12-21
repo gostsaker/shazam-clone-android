@@ -26,33 +26,48 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
   const [query, setQuery] = useState('');
   const [remoteResults, setRemoteResults] = useState<Track[]>([]);
   const [loading, setLoading] = useState(false);
+  const [remoteError, setRemoteError] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (open) {
-      setTimeout(() => inputRef.current?.focus(), 40);
+      setTimeout(() => inputRef.current?.focus(), 60);
     } else {
       setQuery('');
       setRemoteResults([]);
+      setRemoteError('');
     }
   }, [open]);
+
+  const runSearch = async (term: string) => {
+    const clean = term.trim();
+    if (!clean) {
+      setRemoteResults([]);
+      setRemoteError('');
+      return;
+    }
+    setLoading(true);
+    setRemoteError('');
+    try {
+      const res = await searchItunesSongs(clean, 12);
+      setRemoteResults(res);
+    } catch {
+      setRemoteResults([]);
+      setRemoteError('Online search unavailable — showing local catalog & YouTube link.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!query.trim()) {
       setRemoteResults([]);
+      setRemoteError('');
       return;
     }
-    const timer = window.setTimeout(async () => {
-      setLoading(true);
-      try {
-        const res = await searchItunesSongs(query, 10);
-        setRemoteResults(res);
-      } catch {
-        setRemoteResults([]);
-      } finally {
-        setLoading(false);
-      }
-    }, 300);
+    const timer = window.setTimeout(() => {
+      runSearch(query);
+    }, 280);
     return () => window.clearTimeout(timer);
   }, [query]);
 
@@ -60,8 +75,13 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
 
   const q = query.trim().toLowerCase();
   const filteredLocal = q
-    ? localTracks.filter((t) => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q))
-    : localTracks.slice(0, 6);
+    ? localTracks.filter(
+        (t) =>
+          t.title.toLowerCase().includes(q) ||
+          t.artist.toLowerCase().includes(q) ||
+          t.genre.toLowerCase().includes(q)
+      )
+    : localTracks.slice(0, 8);
 
   const merged: Track[] = [...filteredLocal];
   for (const r of remoteResults) {
@@ -73,25 +93,47 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
   return (
     <div className="search-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label="Search for music on YouTube">
       <div className="search-panel" onClick={(e) => e.stopPropagation()}>
-        <div className="search-panel__input-wrap">
+        <form
+          className="search-panel__input-wrap"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (query.trim()) {
+              runSearch(query);
+              inputRef.current?.blur();
+            }
+          }}
+        >
           <Search size={20} color="#636366" />
           <input
             ref={inputRef}
             type="text"
-            placeholder="Search songs or artists (opens on YouTube)…"
+            inputMode="search"
+            enterKeyHint="search"
+            placeholder="Search songs or artists…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && onClose()}
           />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              style={{ background: '#e5e5ea', border: 'none', borderRadius: '50%', width: 22, height: 22, color: '#48484a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}
+              aria-label="Clear query"
+            >
+              ×
+            </button>
+          )}
           {loading && <Loader2 size={18} className="spin" color="#0088ff" />}
           <button
+            type="button"
             onClick={onClose}
             style={{ background: 'none', border: 'none', color: '#636366', display: 'flex' }}
             aria-label="Close search"
           >
             <X size={20} />
           </button>
-        </div>
+        </form>
 
         <div className="search-results">
           {q && (
@@ -121,6 +163,12 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
             </a>
           )}
 
+          {remoteError && (
+            <div style={{ padding: '8px 12px', fontSize: 12.5, color: '#b45309', background: '#fef3c7', borderRadius: 10, marginBottom: 8 }}>
+              {remoteError}
+            </div>
+          )}
+
           <div style={{ fontSize: 12, fontWeight: 700, color: '#8e8e93', textTransform: 'uppercase', letterSpacing: '0.06em', padding: '8px 10px' }}>
             {q ? `Results (${merged.length})` : 'Trending Now'}
           </div>
@@ -138,12 +186,14 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
                 }}
               >
                 <button
+                  type="button"
                   className="chart-row__art"
                   onClick={(e) => {
                     e.stopPropagation();
                     onCacheTrack(track);
                     onPlayToggle(track);
                   }}
+                  aria-label={active ? `Pause ${track.title}` : `Play ${track.title}`}
                 >
                   <img src={track.artworkSmall || track.artworkUrl} alt={track.title} />
                   <div className={`chart-row__play-mask ${active ? 'chart-row__play-mask--active' : ''}`}>
@@ -171,7 +221,9 @@ export const SearchOverlay: React.FC<SearchOverlayProps> = ({
             );
           })}
           {merged.length === 0 && !loading && (
-            <div style={{ padding: 28, textAlign: 'center', color: '#8e8e93' }}>No matching songs found.</div>
+            <div style={{ padding: 28, textAlign: 'center', color: '#8e8e93' }}>
+              No local or catalog matches — tap the red button above to search directly on YouTube!
+            </div>
           )}
         </div>
       </div>

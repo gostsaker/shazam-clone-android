@@ -6,7 +6,6 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   server: {
     androidScheme: 'https',
-    allowNavigation: ['itunes.apple.com', '*.mzstatic.com', '*.itunes.apple.com'],
   },
   android: {
     allowMixedContent: false,

@@ -2357,4 +2357,14 @@ button {
   .charts-banner {
     padding: 88px 16px 28px;
   }
+  .search-overlay {
+    padding-top: calc(18px + env(safe-area-inset-top, 0px));
+  }
+  .search-panel {
+    margin: 0 12px;
+    border-radius: 20px;
+  }
+  .search-results {
+    max-height: 68dvh;
+  }
 }

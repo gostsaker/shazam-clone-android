@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Disc3, Menu, Search, X } from 'lucide-react';
 import { ShazamMark } from './ShazamMark';
 
-export type PageRoute = 'android' | 'home' | 'charts' | 'concerts' | 'library' | 'song' | 'fingerprint';
+export type PageRoute = 'android' | 'home' | 'charts' | 'concerts' | 'library' | 'song' | 'fingerprint' | 'settings';
 
 interface NavbarProps {
   route: PageRoute;
@@ -44,6 +44,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'charts', label: 'Charts' },
     { id: 'fingerprint', label: 'Fingerprint Lab' },
     { id: 'library', label: 'My Library' },
+    { id: 'settings', label: 'Settings' },
   ];
 
   const handleNav = (id: PageRoute) => {

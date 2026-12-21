@@ -218,23 +218,33 @@ export const RecognitionModal: React.FC<RecognitionModalProps> = ({
     setQueryFp(null);
     setCandidates([]);
     setStatus('analyzing');
-    setStatusMsg('Preparing fingerprint index…');
+    setStatusMsg('Loading audio preview…');
 
     try {
-      await ensureCatalogIndexed(10);
-      const indexedTracks = tracks.filter((t) => decodedSampleCache.has(t.id));
-      if (indexedTracks.length === 0) {
-        throw new Error('Could not load any audio previews for fingerprinting.');
+      // Pick chosen track or random track with a previewUrl
+      const available = tracks.filter((t) => Boolean(t.previewUrl));
+      if (available.length === 0) {
+        throw new Error('No tracks with audio previews available.');
       }
       const chosen =
-        (selectedDemoId && indexedTracks.find((t) => t.id === selectedDemoId)) ||
-        indexedTracks[Math.floor(Math.random() * indexedTracks.length)];
+        (selectedDemoId && available.find((t) => t.id === selectedDemoId)) ||
+        available[Math.floor(Math.random() * Math.min(available.length, 16))];
 
-      const fullPcm = decodedSampleCache.get(chosen.id)!;
-      const startSec = 4 + Math.random() * 14;
+      // Always ensure this track's PCM waveform is decoded (even if hashes were preloaded!)
+      let fullPcm = decodedSampleCache.get(chosen.id);
+      if (!fullPcm) {
+        await indexTrackFromUrl(chosen.id, chosen.previewUrl);
+        onMarkIndexed(chosen.id);
+        fullPcm = decodedSampleCache.get(chosen.id);
+      }
+      if (!fullPcm || fullPcm.length < 11025 * 5) {
+        throw new Error(`Could not decode preview for ${chosen.title}.`);
+      }
+
+      const maxStart = Math.max(2, fullPcm.length / 11025 - 6);
+      const startSec = 2 + Math.random() * Math.max(1, maxStart - 2);
       const snippet = extractNoisySnippet(fullPcm, startSec, 4.2, noiseLevel);
 
-      // Play the noisy snippet aloud while running real matching
       setStatus('listening');
       setStatusMsg(`Sampling 4.2s clip (+${Math.round(noiseLevel * 100)}% noise)…`);
       try {
@@ -243,7 +253,7 @@ export const RecognitionModal: React.FC<RecognitionModalProps> = ({
 
       timerRef.current = window.setTimeout(() => {
         runMatch(snippet, { title: chosen.title, startSec });
-      }, 1200);
+      }, 900);
     } catch (err) {
       setStatus('error');
       setStatusMsg('Demo clip failed');
@@ -332,9 +342,9 @@ export const RecognitionModal: React.FC<RecognitionModalProps> = ({
           <X size={20} />
         </button>
 
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#8ad4ff' }}>
-            Acoustic Constellation Engine · {indexedIds.size} Tracks Indexed
+        <div style={{ textAlign: 'center', padding: '0 38px' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#8ad4ff' }}>
+            Acoustic Engine · {indexedIds.size} Tracks Indexed
           </div>
           <h2 style={{ fontSize: 28, fontWeight: 700, margin: '8px 0 4px', letterSpacing: '-0.02em' }}>
             {statusMsg}
